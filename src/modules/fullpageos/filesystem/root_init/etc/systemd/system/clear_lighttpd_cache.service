@@ -1,8 +1,12 @@
 [Unit]
 Description=Clear the cache of lighttpd when the system starts
+Before=lighttpd.service
+
 [Service]
-ExecStart=/bin/rm -rf /var/cache/lighttpd/*
-ExecReload=/bin/rm -rf /var/cache/lighttpd/*
-ExecStop=
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'if [ -d /var/cache/lighttpd ]; then find /var/cache/lighttpd -mindepth 2 -delete; find /var/cache/lighttpd -maxdepth 1 -type f -delete; fi'
+ExecReload=/bin/sh -c 'if [ -d /var/cache/lighttpd ]; then find /var/cache/lighttpd -mindepth 2 -delete; find /var/cache/lighttpd -maxdepth 1 -type f -delete; fi'
+
 [Install]
 WantedBy=multi-user.target

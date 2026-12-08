@@ -19,7 +19,7 @@ apt-get update
 if [ "$FULLPAGEOS_CUSTOM_SPLASHSCREEN" == "yes" ]
 then
     apt-get install -y fbi
-    if [ "${BASE_BOARD}" == raspberrypi* ]; then
+    if [[ "${BASE_BOARD}" == raspberrypi* ]]; then
         sed -i 's/$/ logo.nologo consoleblank=0 loglevel=0 quiet/' /"${BASE_BOOT_MOUNT_PATH}"/cmdline.txt
     fi
     echo "disable_splash=1" >> /"${BASE_BOOT_MOUNT_PATH}"/config.txt
@@ -29,7 +29,9 @@ fi
 
 remove_extra=$(remove_if_installed scratch squeak-plugins-scratch squeak-vm python-minecraftpi minecraft-pi sonic-pi oracle-java8-jdk bluej greenfoot libreoffice-common libreoffice-core freepats)
 
-apt-get remove -y --purge  $remove_extra
+if [ -n "$remove_extra" ]; then
+    apt-get remove -y --purge $remove_extra
+fi
 
 apt-get autoremove -y
 
@@ -50,18 +52,17 @@ then
     #service lighttpd force-reload
     chown -R www-data:www-data /var/www/html
     chmod 775 /var/www/html
-    usermod -a -G www-data pi
+    usermod -a -G www-data "${BASE_USER:-pi}"
     systemctl enable clear_lighttpd_cache.service
     pushd /var/www/html
         #Put git clones in place
         if [ "$FULLPAGEOS_INCLUDE_DASHBOARD" == "yes" ]
         then
-        gitclone FULLPAGEOS_DASHBOARD_REPO FullPageDashboard
-            chown -R pi:pi FullPageDashboard
+            gitclone FULLPAGEOS_DASHBOARD_REPO FullPageDashboard
             chown -R www-data:www-data FullPageDashboard
             chmod 775 FullPageDashboard
             pushd FullPageDashboard
-                sed -i "s@'INIT_URL_PATH', __DIR__ . '/init.txt'@'INIT_URL_PATH', '/"${BASE_BOOT_MOUNT_PATH}"/fullpagedashboard.txt'@g" config.php
+                sed -i "s@'INIT_URL_PATH', __DIR__ . '/init.txt'@'INIT_URL_PATH', '/${BASE_BOOT_MOUNT_PATH}/fullpagedashboard.txt'@g" config.php
             popd
         fi
         #Set Welcome screen
@@ -96,11 +97,11 @@ fi
 #override keyboard model and layout
 if [ "$FULLPAGEOS_OVERRIDE_KBD_MODEL" != "default" ]
 then
-    sed -i 's/^XKBMODEL=.*/XKBMODEL="'$FULLPAGEOS_OVERRIDE_KBD_MODEL'"/' /etc/default/keyboard
+    sed -i "s|^XKBMODEL=.*|XKBMODEL=\"${FULLPAGEOS_OVERRIDE_KBD_MODEL}\"|" /etc/default/keyboard
 fi
 if [ "$FULLPAGEOS_OVERRIDE_KBD_LAYOUT" != "default" ]
 then
-    sed -i 's/^XKBLAYOUT=.*/XKBLAYOUT="'$FULLPAGEOS_OVERRIDE_KBD_LAYOUT'"/' /etc/default/keyboard
+    sed -i "s|^XKBLAYOUT=.*|XKBLAYOUT=\"${FULLPAGEOS_OVERRIDE_KBD_LAYOUT}\"|" /etc/default/keyboard
 fi
 if [ "$FULLPAGEOS_OVERRIDE_KBD_MODEL" != "default" ] || [ "$FULLPAGEOS_OVERRIDE_KBD_LAYOUT" != "default" ]
 then
@@ -145,45 +146,33 @@ fc-cache -f
 #override password
 if [ "$FULLPAGEOS_OVERRIDE_PASSWORD" != "default" ]
 then
-    #root password
-    echo "pi:$FULLPAGEOS_OVERRIDE_PASSWORD" | chpasswd
+    printf '%s:%s\n' "${BASE_USER:-pi}" "$FULLPAGEOS_OVERRIDE_PASSWORD" | chpasswd
 fi
 
 #Setup x11vnc
-if [ "$FULLPAGEOS_INCLUDE_X11VNC"  == "yes" ]
+if [ "$FULLPAGEOS_INCLUDE_X11VNC" == "yes" ]
 then
     apt-get install -y --force-yes x11vnc
 
     mkdir -p /opt/custompios/vnc
-    chown "${BASE_USER}":"${BASE_USER}" /opt/custompios/vnc
+    chown "${BASE_USER:-pi}":"${BASE_USER:-pi}" /opt/custompios/vnc
 
     # Set x11vnc password
+    VNC_PASSWORD="raspberry"
     if [ "$FULLPAGEOS_OVERRIDE_PASSWORD" != "default" ]
     then
-        sudo -u pi /opt/custompios/scripts/setX11vncPass "$FULLPAGEOS_OVERRIDE_PASSWORD"
+        VNC_PASSWORD="$FULLPAGEOS_OVERRIDE_PASSWORD"
+    fi
+    sudo -u "${BASE_USER:-pi}" /opt/custompios/scripts/setX11vncPass "$VNC_PASSWORD" || true
+    sync
+    if [ ! -f /opt/custompios/vnc/passwd ] || [ ! -s /opt/custompios/vnc/passwd ]; then
+        echo "/opt/custompios/vnc/passwd was not created. Trying again."
+        sudo -u "${BASE_USER:-pi}" /opt/custompios/scripts/setX11vncPass "$VNC_PASSWORD" || true
         sync
         if [ ! -f /opt/custompios/vnc/passwd ] || [ ! -s /opt/custompios/vnc/passwd ]; then
-          echo "/opt/custompios/vnc/passwd was not created. Trying again."
-          sudo -u pi /opt/custompios/scripts/setX11vncPass "$FULLPAGEOS_OVERRIDE_PASSWORD"
-          sync
-          if [ ! -f /opt/custompios/vnc/passwd ] || [ ! -s /opt/custompios/vnc/passwd ]; then
             echo "/opt/custompios/vnc/passwd was not created again. Giving up."
             echo "Failed to set a VNC password. Aborting build."
             exit 1
-           fi
-        fi
-    else
-        sudo -u pi /opt/custompios/scripts/setX11vncPass raspberry
-        sync
-        if [ ! -f /opt/custompios/vnc/passwd ] || [ ! -s /opt/custompios/vnc/passwd ]; then
-          echo "/opt/custompios/vnc/passwd was not created. Trying again."
-          sudo -u pi /opt/custompios/scripts/setX11vncPass raspberry
-          sync
-          if [ ! -f /opt/custompios/vnc/passwd ] || [ ! -s /opt/custompios/vnc/passwd ]; then
-            echo "/opt/custompios/vnc/passwd was not created again. Giving up."
-            echo "Failed to set a VNC password. Aborting build."
-            exit 1
-          fi
         fi
     fi
     ls -l /opt/custompios/vnc/passwd

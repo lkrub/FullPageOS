@@ -1,5 +1,6 @@
 #!/bin/bash
 
-SERIAL=`cat /proc/cpuinfo | grep -i '^Serial' | awk '{ print $3 }'`
-URL="$(head -n 1 /boot/firmware/fullpageos.txt | sed -e "s/{serial}/${SERIAL}/g")"
-echo $URL
+SERIAL="$(grep -i '^Serial' /proc/cpuinfo | awk '{ print $3; exit }')"
+URL="$(head -n 1 /boot/firmware/fullpageos.txt | tr -d '\r' | sed '1s/^\xef\xbb\xbf//')"
+URL="${URL//\{serial\}/${SERIAL}}"
+printf '%s\n' "$URL"

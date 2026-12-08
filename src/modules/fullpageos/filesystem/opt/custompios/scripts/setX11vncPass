@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
-# fix for when runnign in sudo
-bash -c 'mkdir -p /opt/custompios/vnc'
-bash -c 'x11vnc -storepasswd "'${1}'" /opt/custompios/vnc/passwd'
+set -e
+if [ $# -lt 1 ]; then
+    echo "Usage: $0 <password>" >&2
+    exit 1
+fi
+mkdir -p /opt/custompios/vnc
+x11vnc -storepasswd "$1" /opt/custompios/vnc/passwd

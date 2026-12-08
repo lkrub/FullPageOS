@@ -67,7 +67,17 @@ restore_url() {
     fi
 }
 
+URL_MODIFIED=0
+cleanup() {
+    if [ "$URL_MODIFIED" -eq 1 ]; then
+        URL_MODIFIED=0
+        restore_url
+    fi
+}
+trap cleanup EXIT
+
 echo "  Pointing kiosk at German test page..."
+URL_MODIFIED=1
 ssh_cmd "printf '%s\n' '${GERMAN_PAGE_URL}' | sudo tee ${FULLPAGEOS_TXT} >/dev/null"
 
 echo "  Reloading kiosk (run_onepageos will relaunch with new URL)..."
@@ -76,8 +86,7 @@ ssh_cmd "killall chromium 2>/dev/null || true; exit 0" || true
 echo "  Waiting for kiosk to load the German page on :0..."
 PAGE_LOADED=0
 for i in $(seq 1 60); do
-    RENDERED_URL=$(ssh_cmd "cat ${FULLPAGEOS_TXT} 2>/dev/null || true" 2>/dev/null || true)
-    KIOSK=$(ssh_cmd "pgrep -f 'chromium.*--app=.*german_test' 2>/dev/null || true" 2>/dev/null || true)
+    KIOSK=$(ssh_cmd "pgrep -f '[c]hromium.*--app=.*german_test' 2>/dev/null || true" 2>/dev/null || true)
     if [ -n "$KIOSK" ]; then
         PAGE_LOADED=1
         echo "  Kiosk relaunched on German page (pid: $(echo "$KIOSK" | head -1))"
@@ -144,7 +153,7 @@ else
     echo "  WARNING: No ARTIFACTS_DIR set; skipping screenshot capture"
 fi
 
-restore_url
+cleanup
 
 if [ "$CAPTURED" -eq 0 ] && [ -n "$ARTIFACTS_DIR" ]; then
     echo "  FAIL: No screenshot evidence captured"

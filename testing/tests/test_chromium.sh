@@ -11,7 +11,7 @@ echo "Test: Chromium is displaying FullPageDashboard"
 echo "  Checking for Chromium kiosk process..."
 CHROMIUM_FOUND=0
 for i in $(seq 1 60); do
-    PGREP=$(ssh_cmd "pgrep -f 'chromium.*--kiosk' || true" 2>/dev/null)
+    PGREP=$(ssh_cmd "pgrep -f '[c]hromium.*--kiosk' || true" 2>/dev/null)
     if [ -n "$PGREP" ]; then
         CHROMIUM_FOUND=1
         break

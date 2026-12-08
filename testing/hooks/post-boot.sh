@@ -11,7 +11,7 @@ ssh_cmd "sudo nohup Xvfb :0 -screen 0 1280x720x24 -ac > /tmp/xvfb.log 2>&1 < /de
 sleep 3
 
 echo "Verifying Xvfb is running..."
-XVFB_PID=$(ssh_cmd "pgrep -f 'Xvfb :0' || true" 2>/dev/null)
+XVFB_PID=$(ssh_cmd "pgrep -f '[X]vfb :0' || true" 2>/dev/null)
 if [ -z "$XVFB_PID" ]; then
     echo "  WARNING: Xvfb not running, checking log..."
     ssh_cmd "cat /tmp/xvfb.log 2>/dev/null || true" 2>/dev/null
@@ -29,7 +29,7 @@ ssh_cmd "sudo -u pi nohup bash -c 'export DISPLAY=:0; export HOME=/home/pi; /opt
 
 echo "Waiting for Chromium to start..."
 for i in $(seq 1 60); do
-    PGREP=$(ssh_cmd "pgrep -f 'chromium.*--kiosk' || true" 2>/dev/null)
+    PGREP=$(ssh_cmd "pgrep -f '[c]hromium.*--kiosk' || true" 2>/dev/null)
     if [ -n "$PGREP" ]; then
         echo "  Chromium running (pid: $PGREP) after ${i}x5s"
         break

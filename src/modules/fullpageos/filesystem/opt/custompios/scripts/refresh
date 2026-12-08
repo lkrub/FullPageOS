@@ -1,6 +1,10 @@
 #!/bin/bash
 export DISPLAY=:0
 sleep 1
-WID=$(xdotool search --onlyvisible --class chromium|head -1)
-xdotool windowactivate ${WID}
+WID=$(xdotool search --onlyvisible --class chromium | head -1)
+if [ -z "$WID" ]; then
+    echo "No visible Chromium window found." >&2
+    exit 1
+fi
+xdotool windowactivate "${WID}"
 xdotool key ctrl+F5
